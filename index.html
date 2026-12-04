@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ja" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10131b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/apple.png">
+  <link rel="stylesheet" href="./css/style.css">
+  <title>TENSION TRACKER</title>
+</head>
+<body>
+  <main class="shell">
+    <header class="top">
+      <h1><span class="mark" aria-hidden="true">▰</span> TENSION<span class="brand-accent"> TRACKER</span></h1>
+      <div class="top-actions">
+        <button id="history-open" type="button">履歴</button>
+        <button id="settings-open" type="button">設定</button>
+      </div>
+    </header>
+    <section class="score" aria-label="推定テンション">
+      <div class="score-head"><span>相手の推定テンション</span><select id="active-preset" aria-label="使用するプリセット"></select></div>
+      <div class="readout"><output id="value" aria-live="off">0</output><span id="change" aria-hidden="true"></span></div>
+      <div id="gauge" role="meter" aria-label="推定テンション" aria-valuenow="0" aria-valuemin="0" aria-valuemax="300"><div id="fill"></div></div>
+      <div class="range"><span id="min-label">0</span><span id="max-label">300</span></div>
+    </section>
+    <div class="controls">
+      <section class="pad gain"><h2>獲得 <span>＋</span></h2><div id="add-buttons" class="grid"></div></section>
+      <section class="pad loss"><h2>消費 <span>−</span></h2><div id="subtract-buttons" class="grid"></div></section>
+      <nav class="actions" aria-label="テンション操作">
+        <button id="undo" type="button" aria-label="取り消す" title="取り消す (Undo)">←</button><button id="redo" type="button" aria-label="やり直す" title="やり直す (Redo)">→</button>
+        <button id="direct-open" type="button">直接入力</button><button id="reset-open" type="button">Reset</button>
+      </nav>
+    </div>
+    <section class="recent" aria-label="直近の操作">
+      <div class="recent-head"><h2>直近の操作</h2><div id="totals"></div></div>
+      <ol id="recent-list"></ol>
+    </section>
+    <p id="warning" role="status" hidden></p>
+  </main>
+  <dialog id="history">
+    <div class="dialog-head"><h2>操作履歴</h2><form method="dialog"><button>閉じる</button></form></div>
+    <p id="history-totals"></p>
+    <div class="table-wrap"><table><thead><tr><th>時刻</th><th>操作</th><th>指定差</th><th>操作前</th><th>適用前</th><th>操作後</th><th>反映差</th></tr></thead><tbody id="history-body"></tbody></table></div>
+    <p id="history-empty" hidden>操作履歴はありません。</p>
+  </dialog>
+  <dialog id="direct">
+    <form id="direct-form">
+      <div class="dialog-head"><h2>数値直接入力</h2><button type="button" data-close>閉じる</button></div>
+      <label>テンション<input id="direct-value" type="number" step="1" required></label>
+      <p id="direct-range"></p>
+      <button class="primary" type="submit">反映</button>
+    </form>
+  </dialog>
+  <dialog id="reset">
+    <div class="dialog-head"><h2>試合をリセット</h2><button type="button" data-close>閉じる</button></div>
+    <p id="reset-message"></p><button class="primary" id="reset-confirm" type="button">リセットする</button>
+  </dialog>
+  <dialog id="settings">
+    <form id="settings-form">
+      <div class="dialog-head"><h2>設定</h2><button type="button" data-close>閉じる</button></div>
+      <fieldset><legend>テンション範囲</legend>
+        <div class="setting-range">
+          <label>初期値<input name="initial" type="number" required></label>
+          <label>最小値<input name="min" type="number" required></label>
+          <label>最大値<input name="max" type="number" required></label>
+        </div>
+      </fieldset>
+      <fieldset><legend>表示とフィードバック</legend>
+        <div class="options">
+          <label><input name="vibration" type="checkbox"> 振動</label>
+          <label><input name="sound" type="checkbox"> 効果音</label>
+          <label><input name="animation" type="checkbox"> アニメーション</label>
+          <label><input name="wake" type="checkbox"> 画面スリープ防止</label>
+          <label>テーマ <select name="theme"><option value="dark">ダーク</option><option value="light">ライト</option></select></label>
+        </div>
+        <p id="device-note" class="muted" hidden></p>
+      </fieldset>
+      <div class="settings-actions"><button class="primary" type="submit">設定を保存</button><button id="settings-default" type="button">初期設定に戻す</button></div>
+      <p id="settings-status" role="status" hidden></p>
+    </form>
+    <section class="presets" aria-label="ボタンプリセット">
+      <h3>ボタンプリセット</h3>
+      <label>編集するプリセット<select id="preset-select"></select></label>
+      <div class="settings-actions">
+        <button id="preset-new" type="button">新規</button>
+        <button id="preset-copy" type="button">複製</button>
+        <button id="preset-delete" type="button">削除</button>
+      </div>
+      <form id="preset-form">
+        <label>名前<input id="preset-name" maxlength="60" required></label>
+        <div class="preset-pads">
+          <fieldset><legend>加算</legend><div id="edit-add"></div><button type="button" data-append="add">＋ ボタン追加</button></fieldset>
+          <fieldset><legend>減算</legend><div id="edit-subtract"></div><button type="button" data-append="subtract">＋ ボタン追加</button></fieldset>
+        </div>
+        <button class="primary" type="submit">プリセットを保存</button>
+      </form>
+      <div class="settings-actions">
+        <button id="export-presets" type="button">JSONを書き出す</button>
+        <button id="import-presets" type="button">JSONを読み込む</button>
+        <input type="file" id="import-file" accept=".json,application/json" hidden>
+      </div>
+      <p id="preset-status" role="status" hidden></p>
+    </section>
+  </dialog>
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
